@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fırın Muhasebe ve Sevkiyat Takip</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Tailwind konfigürasyonunu, özellikle koyu modun sınıf bazında çalışması için genişletme
+        tailwind.config = {
+            darkMode: 'class', // HTML etiketinde 'dark' sınıfı varsa koyu modu etkinleştirir
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#f97316', // Turuncu
+                        'primary-dark': '#f97316', // Koyu modda da turuncu
+                        'bg-light': '#f8f8f8',
+                        'bg-dark': '#1e293b', // Slate 800
+                        'card-light': '#ffffff',
+                        'card-dark': '#334155', // Slate 700
+                        'text-light': '#1f2937',
+                        'text-dark': '#f1f5f9',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Koyu Mod ve Açık Mod temel stilleri */
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: var(--text); }
+        :root { /* Açık Mod Varsayılanları */
+            --bg: #f8f8f8;
+            --card: #ffffff;
+            --text: #1f2937;
+            --border: #e5e7eb;
+            --primary: #f97316;
+        }
+        .dark { /* Koyu Mod Değişkenleri */
+            --bg: #1e293b;
+            --card: #334155;
+            --text: #f1f5f9;
+            --border: #475569;
+            --primary: #f97316;
+        }
+        /* Genel stil güncellemeleri */
+        .tab-button.active { border-color: var(--primary); font-weight: 600; color: var(--primary); }
+        .data-table th { background-color: #3b82f6; color: white; padding: 10px; text-align: left; }
+        .data-table td { padding: 8px; border-bottom: 1px solid var(--border); }
+        .sevkiyat-input { width: 60px; text-align: center; border: 1px solid var(--border); background-color: var(--card); color: var(--text); }
+        .sevkiyat-input:focus { outline: none; border-color: var(--primary); }
+        .month-tab.active { background-color: var(--primary); color: white; }
+    </style>
+</head>
+<body class="bg-bg-light text-text-light dark:bg-bg-dark dark:text-text-dark transition duration-300">
+
+    <div id="app" class="max-w-7xl mx-auto p-4 md:p-8 bg-card-light dark:bg-card-dark shadow-xl rounded-xl mt-8 mb-8 transition duration-300">
+        
+        <h1 class="text-4xl font-extrabold mb-2 flex items-center">
+            🥖 Fırın Muhasebe Sistemi
+        </h1>
+        <p class="text-gray-500 mb-6">Veri girişi ve takibi için kullanacağınız ana arayüz.</p>
+
+        <button id="dark-mode-toggle" class="absolute top-8 right-8 p-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 transition duration-150" aria-label="Koyu Modu Aç/Kapat">
+            <svg class="h-6 w-6 sun-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            <svg class="h-6 w-6 moon-icon hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+        </button>
+
+        <div class="border-b border-gray-200 dark:border-gray-700 mb-6 flex space-x-4">
+            <button id="tab-tanim" class="tab-button active pb-2 border-b-2 border-primary text-primary transition duration-150">Şube/Ürün Tanımlama</button>
+            <button id="tab-fiyat" class="tab-button pb-2 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 transition duration-150">Fiyat Yönetimi</button>
+            <button id="tab-sevkiyat" class="tab-button pb-2 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 transition duration-150">Sevkiyat / Satış Girişi</button>
+            <button id="tab-analiz" class="tab-button pb-2 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 transition duration-150">Analiz ve Raporlar</button>
+        </div>
+
+        <div id="notifications" class="mb-4 space-y-2"></div>
+
+        <div id="tab-content">
+            <div id="content-tanim" class="tab-pane">
+                <h2 class="text-3xl font-semibold mb-4">Yeni Tanımlama Girişleri</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="p-6 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm bg-card-light dark:bg-card-dark">
+                        <h3 class="text-xl font-bold mb-4">➕ Yeni Şube Ekle</h3>
+                        <form id="form-add-sube" class="space-y-3">
+                            <input type="text" id="sube_adi" placeholder="Şube Adı" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <input type="text" id="sube_adres" placeholder="Adres (Opsiyonel)" class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <input type="text" id="sube_vergi_no" placeholder="Vergi No (Opsiyonel)" class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <input type="text" id="sube_vergi_dairesi" placeholder="Vergi Dairesi (Opsiyonel)" class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <button type="submit" class="w-full bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 font-semibold">Şubeyi Kaydet</button>
+                        </form>
+                        <div class="mt-6"><h4 class="text-lg font-semibold mb-3">Mevcut Şubeler</h4><div id="sube-listesi" class="overflow-x-auto"></div></div>
+                    </div>
+                    
+                    <div class="p-6 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm bg-card-light dark:bg-card-dark">
+                        <h3 class="text-xl font-bold mb-4">🥖 Yeni Ürün Ekle</h3>
+                        <form id="form-add-urun" class="space-y-3">
+                            <input type="text" id="urun_adi" placeholder="Ürün Adı" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <button type="submit" class="w-full bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 font-semibold">Ürünü Kaydet</button>
+                        </form>
+                        <div class="mt-6"><h4 class="text-lg font-semibold mb-3">Mevcut Ürünler</h4><div id="urun-listesi" class="overflow-x-auto"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="content-fiyat" class="tab-pane hidden">
+                <h2 class="text-3xl font-semibold mb-4">🏷️ Fiyat Yönetimi ve Güncelleme Merkezi</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="p-6 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-bold mb-4">1. Genel Ürün Fiyatını Tarihli Kaydet</h3>
+                        <form id="form-add-genel-fiyat" class="space-y-4">
+                            <select id="fiyat-urun-select" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700"></select>
+                            <input type="date" id="gecerlilik-tarihi" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <input type="number" id="yeni-genel-fiyat" placeholder="Yeni Fiyat (KDV Dahil, TL)" min="0" step="0.01" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <input type="number" id="yeni-kdv-yuzde" placeholder="Yeni KDV Oranı (%)" min="1" max="20" step="1" required value="1" class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <button type="submit" class="w-full bg-primary text-white p-2 rounded-lg hover:bg-orange-700 font-semibold">Fiyatı KAYDET (Tarihli)</button>
+                        </form>
+                    </div>
+
+                    <div class="p-6 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-bold mb-4">2. Şubeye Özel Fiyat Tanımla</h3>
+                        <form id="form-add-ozel-fiyat" class="space-y-4">
+                            <select id="ozel-sube-select" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700"></select>
+                            <select id="ozel-urun-select" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700"></select>
+                            <input type="number" id="yeni-ozel-fiyat" placeholder="Şubeye Özel Yeni Fiyat (KDV Dahil, TL)" min="0" step="0.01" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <input type="number" id="ozel-kdv-yuzde" placeholder="Özel KDV Oranı (%) (Opsiyonel)" min="1" max="20" step="1" class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                            <button type="submit" class="w-full bg-red-600 text-white p-2 rounded-lg hover:bg-red-700 font-semibold">Özel Fiyatı KAYDET/GÜNCELLE</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="mt-8 border-t pt-6 border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4">3. Genel Ürün Fiyatı Geçmişi</h3>
+                    <div id="genel-fiyat-gecmisi-listesi" class="overflow-x-auto"></div>
+                </div>
+
+                <div class="mt-8 border-t pt-6 border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4">4. Şubelere Tanımlanmış Özel Fiyatlar</h3>
+                    <div id="ozel-fiyat-listesi" class="overflow-x-auto"></div>
+                </div>
+            </div>
+
+            <div id="content-sevkiyat" class="tab-pane hidden">
+                <h2 class="text-3xl font-semibold mb-4">🚚 Günlük Sevkiyat Yönetimi</h2>
+                
+                <div class="p-6 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm mb-8 bg-card-light dark:bg-card-dark">
+                    <h3 class="text-xl font-bold mb-4">1. Toplu Sevkiyat Girişi (Şube x Ürün Matrisi)</h3>
+                    <form id="form-add-sevkiyat-batch" class="space-y-4">
+                        <input type="date" id="batch-sevkiyat-tarihi" required class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-card-light dark:bg-gray-700">
+                        
+                        <div id="sevkiyat-matrix-container" class="overflow-x-auto">
+                            <p class="text-gray-500">Yüklenecek...</p>
+                        </div>
+
+                        <button type="submit" id="batch-kaydet-btn" class="w-full bg-green-600 text-white p-3 rounded-lg hover:bg-green-700 font-semibold disabled:opacity-50" disabled>
+                            Tüm Sevkiyatları KAYDET
+                        </button>
+                    </form>
+                </div>
+
+
+                <div class="mt-8 border-t pt-6 border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4">2. Geçmiş Sevkiyat Kayıtları (Şube Bazlı Rapor)</h3>
+                    
+                    <div id="month-tabs" class="flex flex-wrap gap-2 mb-4">
+                        </div>
+
+                    <div id="sevkiyat-history-container">
+                    </div>
+                </div>
+            </div>
+
+            <div id="content-analiz" class="tab-pane hidden">
+                <h2 class="text-3xl font-semibold mb-4">📈 Analiz ve Raporlar</h2>
+                <p class="text-gray-600">Bu bölümde KDV analizleri, toplam satış metrikleri ve en çok satan ürünler raporları gösterilecektir.</p>
+                <div id="analiz-icerigi" class="mt-6"></div>
+            </div>
+
+        </div> </div> <script>
+        // ====================================================================
+        // GEREKLİ YARDIMCI FONKSİYONLAR
+        // ====================================================================
+
+        const $ = selector => document.querySelector(selector);
+        const $$ = selector => document.querySelectorAll(selector);
+        const NOTIFICATIONS = $('#notifications');
+        const BASE_URL = ''; // Flask kök yolu
+        let ALL_SEVKIYAT_DATA = []; // Tüm sevkiyat verisini tutar
+
+        /** KOYU MOD LOGİĞİ */
+        const darkModeToggle = $('#dark-mode-toggle');
+        const sunIcon = $('.sun-icon');
+        const moonIcon = $('.moon-icon');
+
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+            sunIcon.classList.add('hidden');
+            moonIcon.classList.remove('hidden');
+        } else {
+            document.documentElement.classList.remove('dark');
+            sunIcon.classList.remove('hidden');
+            moonIcon.classList.add('hidden');
+        }
+
+        darkModeToggle.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            }
+        });
+        /** KOYU MOD LOGİĞİ SONU */
+
+
+        function setTodayDate(elementId) {
+            const today = new Date().toISOString().slice(0, 10);
+            const element = $(`#${elementId}`);
+            if (element) element.value = today;
+        }
+
+        function showNotification(message, type = 'success') {
+            const colors = {
+                success: 'bg-green-100 border-green-500 text-green-700',
+                error: 'bg-red-100 border-red-500 text-red-700',
+                warning: 'bg-yellow-100 border-yellow-500 text-yellow-700',
+                info: 'bg-blue-100 border-blue-500 text-blue-700',
+            };
+            const div = document.createElement('div');
+            div.className = `p-4 border-l-4 ${colors[type]} rounded-md transition duration-300 opacity-0`;
+            div.innerHTML = `<p>${message}</p>`;
+            NOTIFICATIONS.appendChild(div);
+
+            setTimeout(() => { div.style.opacity = 1; }, 50);
+            setTimeout(() => {
+                div.style.opacity = 0;
+                div.addEventListener('transitionend', () => div.remove());
+            }, 5000);
+        }
+
+        async function fetchData(endpoint) {
+            try {
+                const response = await fetch(BASE_URL + endpoint);
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.message || `API Hatası: ${response.status} - ${response.statusText}`);
+                }
+                return result;
+            } catch (error) {
+                showNotification(`Veri çekme başarısız: ${error.message}`, 'error');
+                return null;
+            }
+        }
+
+        async function postData(endpoint, data) {
+            try {
+                const response = await fetch(BASE_URL + endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.message || `İşlem Başarısız: ${response.status}`);
+                }
+                
+                if (endpoint.includes('add_sube') || endpoint.includes('add_urun')) {
+                    await loadTanimlamaData();
+                }
+
+                showNotification(result.message || 'İşlem başarıyla tamamlandı.');
+                return result;
+
+            } catch (error) {
+                showNotification(`Kayıt Hatası: ${error.message}`, 'error');
+                return { success: false };
+            }
+        }
+
+
+        // ====================================================================
+        // TEMEL RENDER VE VERİ YÜKLEME FONKSİYONLARI
+        // ====================================================================
+
+        function switchTab(targetId) {
+            $$('.tab-button').forEach(btn => {
+                btn.classList.remove('active', 'border-primary', 'text-primary');
+                btn.classList.add('border-transparent', 'text-gray-500');
+            });
+            $(`#tab-${targetId.replace('content-', '')}`).classList.add('active', 'border-primary', 'text-primary');
+            
+            $$('.tab-pane').forEach(pane => {
+                pane.classList.add('hidden');
+            });
+            $(`#${targetId}`).classList.remove('hidden');
+
+            if (targetId === 'content-fiyat') {
+                loadFiyatData();
+            } else if (targetId === 'content-sevkiyat') {
+                loadSevkiyatData(); 
+            }
+        }
+        
+        function renderTable(containerId, data, columns, idField = null, deleteCallback = null) {
+            const container = $(containerId);
+            if (!container) return;
+            
+            if (!data || data.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 p-4 border rounded-lg bg-gray-50 dark:bg-gray-700">Henüz kayıt bulunmamaktadır.</p>';
+                return;
+            }
+
+            // Kopyalama Butonu Eklendi
+            const copyButtonHtml = `
+                <button onclick="copyTableToClipboard('table-${containerId.substring(1)}')" 
+                        class="mb-2 p-1.5 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition duration-150">
+                    📋 Tabloyu Kopyala
+                </button>`;
+            
+            let html = copyButtonHtml + `<table id="table-${containerId.substring(1)}" class="min-w-full data-table rounded-lg overflow-hidden"><thead><tr>`;
+            
+            columns.forEach(col => { html += `<th class="px-4 py-2">${col.header}</th>`; });
+            
+            // SİLME İŞLEVİ EKLEME (Sadece Ürün/Şube için)
+            if (deleteCallback && idField) {
+                html += `<th class="px-4 py-2 text-center bg-red-600">Sil</th>`;
+            }
+
+            html += `</tr></thead><tbody>`;
+
+            data.forEach(item => {
+                html += `<tr data-id="${idField ? item[idField] : ''}" class="hover:bg-gray-100 dark:hover:bg-gray-700">`;
+                columns.forEach(col => {
+                    let value = item[col.field] !== undefined && item[col.field] !== null ? item[col.field] : '';
+                    if(col.format) { value = col.format(value); }
+                    html += `<td class="px-4 py-2">${value}</td>`;
+                });
+                
+                // SİLME BUTONU
+                if (deleteCallback && idField) {
+                    html += `<td class="px-4 py-2 text-center">
+                                <button onclick="${deleteCallback.name}(${item[idField]})" 
+                                        class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-600 font-semibold p-1 rounded">
+                                    <svg class="h-5 w-5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </td>`;
+                }
+                html += `</tr>`;
+            });
+
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        function fillSelect(selectId, data, idField, nameField, defaultValue = null) {
+            const select = $(selectId);
+            if (!select) return;
+            select.innerHTML = `<option value="" disabled selected>-- Seçiniz --</option>`;
+
+            data.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item[idField];
+                option.textContent = item[nameField];
+                if (defaultValue !== null && item[idField] == defaultValue) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+        }
+        
+        async function loadTanimlamaData() {
+            const [urunler, subeler] = await Promise.all([
+                fetchData('/api/urunler'),
+                fetchData('/api/subeler')
+            ]);
+            
+            if (urunler && subeler) {
+                globalUrunler = urunler.data || [];
+                globalSubeler = subeler.data || [];
+                
+                renderTable('#sube-listesi', globalSubeler, [ { header: 'Şube Adı', field: 'sube_adi' }, { header: 'Vergi No', field: 'vergi_no' } ], 'sube_id', handleDeleteSube);
+                renderTable('#urun-listesi', globalUrunler, [ { header: 'Ürün Adı', field: 'urun_adi' } ], 'urun_id', handleDeleteUrun);
+
+                fillSelect('#fiyat-urun-select', globalUrunler, 'urun_id', 'urun_adi');
+                fillSelect('#ozel-urun-select', globalUrunler, 'urun_id', 'urun_adi');
+                fillSelect('#ozel-sube-select', globalSubeler, 'sube_id', 'sube_adi');
+
+                if (globalUrunler.length > 0 && globalSubeler.length > 0) {
+                    renderSevkiyatMatrix();
+                    $('#batch-kaydet-btn').disabled = false;
+                }
+            }
+        }
+        
+        // KRİTİK: loadFiyatData fonksiyon gövdesi eklendi
+        async function loadFiyatData() {
+            const [fiyatGecmisi, ozelFiyatlar] = await Promise.all([ fetchData('/api/fiyat_gecmisi'), fetchData('/api/ozel_fiyatlar') ]);
+            
+            if (fiyatGecmisi) { 
+                renderTable('#genel-fiyat-gecmisi-listesi', fiyatGecmisi.data, [
+                    { header: 'Ürün', field: 'Ürün' }, 
+                    { header: 'Geçerlilik Tarihi', field: 'Geçerlilik Tarihi' }, 
+                    { header: 'KDV Dahil Fiyat (TL)', field: 'KDV Dahil Fiyat (TL)', format: val => parseFloat(val).toFixed(2) + ' TL' }, 
+                    { header: 'KDV Oranı (%)', field: 'KDV Oranı (%)', format: val => '%' + val }
+                ]);
+            }
+            if (ozelFiyatlar) { 
+                renderTable('#ozel-fiyat-listesi', ozelFiyatlar.data, [
+                    { header: 'Şube', field: 'Sube' }, 
+                    { header: 'Ürün', field: 'Urun' }, 
+                    { header: 'KDV Dahil Fiyat (TL)', field: 'KDV Dahil Fiyat (TL)', format: val => parseFloat(val).toFixed(2) + ' TL' }, 
+                    { header: 'Özel KDV (%)', field: 'KDV Oranı (%)', format: val => val ? '%' + val : 'Genel' }
+                ]);
+            }
+        }
+
+        // KRİTİK: loadSevkiyatData fonksiyon gövdesi eklendi
+        async function loadSevkiyatData() {
+            // KRİTİK DÜZELTME: Tanımlama verisini matris için tekrar yüklüyoruz
+            await loadTanimlamaData(); 
+
+            const sevkiyatGecmisi = await fetchData('/api/sevkiyat_gecmisi');
+            
+            if (sevkiyatGecmisi && sevkiyatGecmisi.data.length > 0) {
+                ALL_SEVKIYAT_DATA = sevkiyatGecmisi.data; 
+                renderMonthTabs(ALL_SEVKIYAT_DATA);
+            } else {
+                $('#sevkiyat-history-container').innerHTML = '<p class="text-gray-500 p-4 border rounded-lg bg-gray-50 dark:bg-gray-700">Henüz sevkiyat kaydı bulunmamaktadır.</p>';
+            }
+        }
+
+        async function loadAllData() {
+            await loadTanimlamaData();
+        }
+
+        // --- SİLME İŞLEYİCİLERİ ---
+        async function deleteData(endpoint) {
+            if (!confirm('Bu kaydı kalıcı olarak silmek istediğinizden emin misiniz? Bu işlem geri alınamaz ve ilişkili tüm verileri silecektir!')) {
+                return { success: false };
+            }
+            try {
+                const response = await fetch(BASE_URL + endpoint, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, });
+                const result = await response.json();
+                if (!response.ok) { throw new Error(result.message || `Silme İşlemi Başarısız: ${response.status}`); }
+                showNotification(result.message || 'Kayıt başarıyla silindi.');
+                return result;
+            } catch (error) { showNotification(`Silme Hatası: ${error.message}`, 'error'); return { success: false }; }
+        }
+
+        async function handleDeleteSube(subeId) {
+            const result = await deleteData(`/api/delete_sube/${subeId}`);
+            if (result.success) { await loadTanimlamaData(); }
+        }
+
+        async function handleDeleteUrun(urunId) {
+            const result = await deleteData(`/api/delete_urun/${urunId}`);
+            if (result.success) { await loadTanimlamaData(); }
+        }
+        
+        async function handleDeleteSevkiyatItem(sevkiyatId) {
+            const result = await deleteData(`/api/delete_sevkiyat_item/${sevkiyatId}`);
+            if (result.success) { await loadSevkiyatData(); }
+        }
+
+        // ====================================================================
+        // AYLIK FİLTRELEME VE RAPORLAMA (Kısaltıldı)
+        // ====================================================================
+
+        function renderMonthTabs(data) {
+            const tabContainer = $('#month-tabs');
+            tabContainer.innerHTML = '';
+            
+            const months = data.reduce((acc, item) => {
+                const parts = item['Tarih (Gösterim)'].split('.');
+                const monthKey = `${parts[2]}-${parts[1]}`; // YYYY-AA
+                acc[monthKey] = true;
+                return acc;
+            }, {});
+
+            const sortedMonths = Object.keys(months).sort().reverse();
+            let activeMonth = sortedMonths[0]; 
+
+            const monthNames = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
+            sortedMonths.forEach((key, index) => {
+                const [year, month] = key.split('-');
+                const monthIndex = parseInt(month) - 1;
+                const monthName = `${monthNames[monthIndex]} ${year}`;
+
+                const button = document.createElement('button');
+                button.textContent = monthName;
+                button.className = `month-tab p-2 rounded-lg text-sm transition duration-150 bg-gray-100 dark:bg-gray-700 dark:text-text-dark hover:bg-primary hover:text-white`;
+                button.dataset.monthKey = key;
+                
+                if (index === 0) {
+                    button.classList.add('active');
+                    activeMonth = key;
+                }
+
+                button.addEventListener('click', () => {
+                    $$('.month-tab').forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    filterAndRenderHistory(key);
+                });
+
+                tabContainer.appendChild(button);
+            });
+
+            filterAndRenderHistory(activeMonth);
+        }
+        
+        function filterAndRenderHistory(monthKey) {
+            const filteredData = ALL_SEVKIYAT_DATA.filter(item => {
+                const parts = item['Tarih (Gösterim)'].split('.');
+                return `${parts[2]}-${parts[1]}` === monthKey;
+            });
+            
+            renderSevkiyatHistory(filteredData);
+        }
+
+        /** TAB 3: Sevkiyat Girişi için Matris yapısını oluşturur (Şube x Ürün) */
+        function renderSevkiyatMatrix() {
+            const container = $('#sevkiyat-matrix-container');
+            
+            if (globalUrunler.length === 0 || globalSubeler.length === 0) {
+                container.innerHTML = '<p class="text-red-500 p-4 border rounded-lg bg-red-100 dark:bg-red-900 dark:text-red-300">HATA: Sevkiyat matrisi için tanımlı Şube veya Ürün bulunmamaktadır. Lütfen Tanımlama sekmesini kontrol edin.</p>';
+                $('#batch-kaydet-btn').disabled = true;
+                return;
+            }
+
+            let html = `
+                <table class="min-w-full border-collapse">
+                    <thead>
+                        <tr class="bg-gray-100 dark:bg-gray-700">
+                            <th class="px-4 py-2 text-left border-b border-gray-300 dark:border-gray-600 sticky left-0 z-10 bg-gray-100 dark:bg-gray-700">Şubeler</th>
+                            ${globalUrunler.map(u => `<th class="px-4 py-2 text-center border-b border-gray-300 dark:border-gray-600">${u.urun_adi}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${globalSubeler.map(s => `
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
+                                <td class="px-4 py-2 border-b border-gray-300 dark:border-gray-600 font-semibold sticky left-0 z-10 bg-card-light dark:bg-card-dark">${s.sube_adi}</td>
+                                ${globalUrunler.map(u => `
+                                    <td class="px-4 py-2 border-b border-gray-300 dark:border-gray-600 text-center">
+                                        <input type="number" 
+                                               class="sevkiyat-input bg-card-light dark:bg-gray-800" 
+                                               data-sube-id="${s.sube_id}" 
+                                               data-urun-id="${u.urun_id}" 
+                                               min="0" 
+                                               placeholder="0">
+                                    </td>
+                                `).join('')}
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            container.innerHTML = html;
+            $('#batch-kaydet-btn').disabled = false;
+        }
+
+        /** TAB 3: Sevkiyat Geçmişi için Şube Bazlı Matris Raporunu oluşturur (Tarih x Ürün) */
+        function renderSevkiyatHistory(data) {
+            const container = $('#sevkiyat-history-container');
+            container.innerHTML = '';
+            
+            const groupedData = data.reduce((acc, item) => {
+                const sube = item.Sube;
+                const tarih = item['Tarih (Gösterim)'];
+                const urun = item.Urun;
+                
+                if (!acc[sube]) acc[sube] = {};
+                if (!acc[sube][tarih]) acc[sube][tarih] = { totals: { Adet: 0, KDV: 0, KDVli: 0 }, products: {} };
+
+                // Sevkiyat ID'sini de saklıyoruz (sevkiyat_id)
+                acc[sube][tarih].products[urun] = { Adet: item.Adet, KDVli: item['Toplam Fiyat (KDV Dahil)'], KDV: item['KDV Tutarı'], ID: item.sevkiyat_id };
+                acc[sube][tarih].totals.Adet += item.Adet;
+                acc[sube][tarih].totals.KDVli += item['Toplam Fiyat (KDV Dahil)'];
+                acc[sube][tarih].totals.KDV += item['KDV Tutarı'];
+                return acc;
+            }, {});
+
+            for (const subeAdi in groupedData) {
+                const subeData = groupedData[subeAdi];
+                const tarihListesi = Object.keys(subeData).sort().reverse(); 
+                const urunListesi = globalUrunler.map(u => u.urun_adi); 
+                const tableId = `sube-rapor-${subeAdi.replace(/\s/g, '-')}`;
+
+                let html = `
+                    <div class="mb-10 p-4 border border-primary rounded-lg shadow-lg bg-card-light dark:bg-gray-800">
+                        <div class="flex justify-between items-center mb-4">
+                            <h4 class="text-xl font-bold text-primary">${subeAdi} Sevkiyat Raporu</h4>
+                            <button onclick="copyTableToClipboard('${tableId}')" 
+                                    class="p-1.5 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition duration-150">
+                                📋 Tabloyu Kopyala
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table id="${tableId}" class="min-w-full border-collapse sevkiyat-rapor-table">
+                                <thead>
+                                    <tr class="bg-gray-100 dark:bg-gray-700">
+                                        <th class="px-4 py-2 text-left sticky left-0 z-10 bg-gray-100 dark:bg-gray-700">Tarih</th>
+                                        ${urunListesi.map(u => `<th class="px-4 py-2 text-center">${u} (Adet)</th>`).join('')}
+                                        <th class="px-4 py-2 text-right bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 font-bold">TOPLAM (KDV Dahil, TL)</th>
+                                        <th class="px-4 py-2 text-right bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 font-bold">KDV Tutarı (TL)</th>
+                                        <th class="px-4 py-2 text-center bg-red-600">İşlem</th> </tr>
+                                </thead>
+                                <tbody>
+                `;
+                
+                let genelToplamAdet = {};
+                let genelToplamKDVli = 0;
+                let genelToplamKDV = 0;
+
+                tarihListesi.forEach(tarih => {
+                    const gunData = subeData[tarih];
+                    
+                    // Bu satırdaki en küçük sevkiyat ID'sini bulalım (Silme işlemini bu ID ile yapacağız, bu riskli bir silme işlemidir)
+                    let sevkiyatIds = [];
+                    urunListesi.forEach(urun => {
+                         const item = data.find(i => i.Sube === subeAdi && i['Tarih (Gösterim)'] === tarih && i.Urun === urun);
+                         if (item) sevkiyatIds.push(item.sevkiyat_id);
+                    });
+                    const sevkiyatIdForDeletion = sevkiyatIds.length > 0 ? sevkiyatIds[0] : null;
+
+
+                    html += `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700">`;
+                    html += `<td class="px-4 py-2 font-semibold sticky left-0 z-10 bg-card-light dark:bg-card-dark">${tarih}</td>`;
+                    
+                    urunListesi.forEach(urun => {
+                        const adet = gunData.products[urun] ? gunData.products[urun].Adet : 0;
+                        html += `<td class="px-4 py-2 text-center">${adet > 0 ? adet : '-'}</td>`;
+                        genelToplamAdet[urun] = (genelToplamAdet[urun] || 0) + adet;
+                    });
+                    
+                    html += `<td class="px-4 py-2 text-right bg-blue-50 dark:bg-blue-800 font-medium">${gunData.totals.KDVli.toFixed(2)} TL</td>`;
+                    html += `<td class="px-4 py-2 text-right bg-blue-50 dark:bg-blue-800 font-medium">${gunData.totals.KDV.toFixed(2)} TL</td>`;
+
+                    // SİLME BUTONU
+                    html += `<td class="px-4 py-2 text-center">
+                                <button onclick="handleDeleteSevkiyatItem(${sevkiyatIdForDeletion})" 
+                                        class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-600 font-semibold p-1 rounded" 
+                                        ${!sevkiyatIdForDeletion ? 'disabled' : ''}>
+                                    <svg class="h-5 w-5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </td>`;
+
+                    genelToplamKDVli += gunData.totals.KDVli;
+                    genelToplamKDV += gunData.totals.KDV;
+                    html += `</tr>`;
+                });
+
+                // En Alt Toplam Satırı
+                html += `
+                    <tr class="bg-primary dark:bg-primary-dark text-white font-bold">
+                        <td class="px-4 py-2 sticky left-0 z-10 bg-primary dark:bg-primary-dark">GENEL TOPLAM</td>
+                        ${urunListesi.map(urun => `<td class="px-4 py-2 text-center">${genelToplamAdet[urun] || 0}</td>`).join('')}
+                        <td class="px-4 py-2 text-right">${genelToplamKDVli.toFixed(2)} TL</td>
+                        <td class="px-4 py-2 text-right">${genelToplamKDV.toFixed(2)} TL</td>
+                        <td class="px-4 py-2 text-center"></td>
+                    </tr>
+                    </tbody>
+                </table>
+                </div>
+                </div>`;
+                
+                container.innerHTML += html;
+            }
+        }
+        
+        // ====================================================================
+        // KOPYALAMA İŞLEVİ
+        // ====================================================================
+
+        function copyTableToClipboard(tableId) {
+            const table = $(`#${tableId}`);
+            if (!table) {
+                showNotification('Kopyalanacak tablo bulunamadı.', 'error');
+                return;
+            }
+            let tsv = [];
+            table.querySelectorAll('tr').forEach(row => {
+                let rowData = [];
+                row.querySelectorAll('th, td').forEach(cell => {
+                    let cellText = cell.innerText.trim().replace(/[\n\r]+/g, ' ').replace(/"/g, '""');
+                    rowData.push(cellText);
+                });
+                tsv.push(rowData.join('\t')); 
+            });
+
+            const tsvString = tsv.join('\n');
+            navigator.clipboard.writeText(tsvString)
+                .then(() => showNotification('Tablo içeriği (Excel uyumlu) panoya kopyalandı!'))
+                .catch(err => showNotification('Kopyalama başarısız oldu.', 'error'));
+        }
+
+
+        // ====================================================================
+        // FORM GÖNDERME İŞLEYİCİLERİ VE BAŞLANGIÇ
+        // ====================================================================
+
+        // [Form işleyicileri korundu]
+        $('#form-add-sube').addEventListener('submit', async (e) => { e.preventDefault(); const data = { sube_adi: $('#sube_adi').value, adres: $('#sube_adres').value, vergi_no: $('#sube_vergi_no').value, vergi_dairesi: $('#sube_vergi_dairesi').value }; const result = await postData('/api/add_sube', data); if (result.success) e.target.reset(); });
+        $('#form-add-urun').addEventListener('submit', async (e) => { e.preventDefault(); const data = { urun_adi: $('#urun_adi').value }; const result = await postData('/api/add_urun', data); if (result.success) e.target.reset(); });
+        $('#form-add-genel-fiyat').addEventListener('submit', async (e) => { e.preventDefault(); const data = { urun_id: parseInt($('#fiyat-urun-select').value), fiyat_kdv_dahil: parseFloat($('#yeni-genel-fiyat').value), kdv_orani: parseFloat($('#yeni-kdv-yuzde').value), gecerlilik_tarihi: $('#gecerlilik-tarihi').value }; const result = await postData('/api/add_fiyat', data); if (result.success) { loadFiyatData(); } });
+        $('#form-add-ozel-fiyat').addEventListener('submit', async (e) => { e.preventDefault(); const ozelKdvYuzde = $('#ozel-kdv-yuzde').value; const data = { sube_id: parseInt($('#ozel-sube-select').value), urun_id: parseInt($('#ozel-urun-select').value), ozel_fiyat_kdv_dahil: parseFloat($('#yeni-ozel-fiyat').value), ozel_kdv_orani: ozelKdvYuzde ? parseFloat(ozelKdvYuzde) : null }; const result = await postData('/api/add_ozel_fiyat', data); if (result.success) { loadFiyatData(); e.target.reset(); } });
+        $('#form-add-sevkiyat-batch').addEventListener('submit', async (e) => { 
+            e.preventDefault(); 
+            const sevkiyatTarihi = $('#batch-sevkiyat-tarihi').value; 
+            const sevkiyatGirisleri = []; 
+            let toplamAdet = 0; 
+            $$('#sevkiyat-matrix-container input[type="number"]').forEach(input => { const adet = parseInt(input.value) || 0; if (adet > 0) { sevkiyatGirisleri.push({ sube_id: parseInt(input.dataset.subeId), urun_id: parseInt(input.dataset.urunId), sevk_adet: adet }); toplamAdet += adet; } }); 
+            if (sevkiyatGirisleri.length === 0) { showNotification('HATA: Kaydedilecek geçerli bir sevkiyat adedi bulunamadı.', 'error'); return; } 
+            const data = { sevkiyat_tarihi: sevkiyatTarihi, sevkiyatlar: sevkiyatGirisleri }; 
+            const result = await postData('/api/add_sevkiyat', data); 
+            if (result && result.success !== false) { e.target.reset(); $$('#sevkiyat-matrix-container input[type="number"]').forEach(input => input.value = ''); loadSevkiyatData(); } 
+        });
+
+        // UYGULAMA BAŞLANGICI
+        window.onload = async () => {
+            setTodayDate('gecerlilik-tarihi');
+            setTodayDate('batch-sevkiyat-tarihi');
+            
+            await loadAllData(); 
+            switchTab('content-tanim'); 
+        };
+        
+        // Sekme Dinleyicilerini Güvenli Şekilde DOM Yüklendikten Sonra Tekrar Ekleme
+        document.addEventListener('DOMContentLoaded', () => {
+             $$('.tab-button').forEach(button => {
+                button.addEventListener('click', () => {
+                    const targetId = 'content-' + button.id.replace('tab-', '');
+                    switchTab(targetId);
+                });
+            });
+        });
+
+    </script>
+
+</body>
+</html>

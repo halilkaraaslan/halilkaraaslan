@@ -1,0 +1,9 @@
+# Sanal ortamı GitHub'a yükleme
+venv/
+.venv/
+
+# Veritabanı ve Geçici Dosyalar
+firin_veri.db
+*.sqlite
+*.log
+__pycache__/
